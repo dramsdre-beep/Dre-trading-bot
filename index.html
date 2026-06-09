@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>SwingLord Replica - Blue Edition</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script src="https://unpkg.com/lightweight-charts/dist/lightweight-charts.standalone.production.js"></script>
+    <style>
+        :root {
+            /* THEME CONFIGURATION */
+            --bg-color: #1c1c1e;
+            --card-bg: #2c2c2e;
+            --text-color: #ffffff;
+            --secondary-text: #8e8e93;
+            
+            /* CHANGED TO BLUE THEME */
+            --primary-blue: #007AFF;       /* Standard iOS Blue */
+            --primary-blue-dark: #0056b3;  /* Darker blue for gradients */
+            --primary-blue-light: #3399ff; /* Light blue for highlights */
+            
+            --green: #30d158;              /* Keep green for Buy/Profit context if needed, but we will use Blue for primary actions */
+            --red: #ff453a;                /* Red for Sell/Loss */
+            --border: #3a3a3c;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            overflow-hidden;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Header */
+        .header {
+            padding: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border);
+        }
+
+        /* Balance Card - NOW BLUE GRIENT */
+        .balance-card {
+            background: linear-gradient(135deg, var(--primary-blue), var(--primary-blue-dark));
+            padding: 20px;
+            margin: 15px;
+            border-radius: 16px;
+            box-shadow: 0 4px 12px rgba(0, 122, 255, 0.3); /* Blue glow */
+        }
+
+        .balance-label { color: rgba(255,255,255,0.8); font-size: 14px; }
+        .balance-amount { font-size: 32px; font-weight: bold; margin: 10px 0; }
+        .balance-change { font-size: 14px; font-weight: 600; }
+        .positive { color: #30d158; }
+        .negative { color: #ff453a; }
+
+        /* Chart Container */
+        .chart-container {
+            height: 300px;
+            width: 100%;
+            margin: 15px 0;
+            position: relative;
+        }
+
+        /* Trading Controls - BUY IS NOW BLUE */
+        .trade-controls {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            padding: 0 15px;
+            margin-bottom: 20px;
+        }
+
+        .btn {
+            border: none;
+            padding: 16px;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: bold;
+            color: white;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+        .btn:active { opacity: 0.7; }
+        
+        /* BUY BUTTON IS NOW BLUE */
+        .btn-buy { 
+            background-color: var(--primary-blue); 
+            box-shadow: 0 4px 15px rgba(0, 122, 255, 0.4);
+        }
+        
+        /* SELL BUTTON REMAINS RED */
+        .btn-sell { 
+            background-color: var(--red); 
+            box-shadow: 0 4px 15px rgba(255, 69, 58, 0.4);
+        }
+
+        /* Navigation */
+        .nav-bar {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background-color: var(--card-bg);
+            display: flex;
+            justify-content: space-around;
+            padding: 10px 0;
+            border-top: 1px solid var(--border);
+            padding-bottom: env(safe-area-inset-bottom, 20px);
+        }
+
+        .nav-item {
+            color: var(--secondary-text);
+            text-align: center;
+            font-size: 10px;
+            cursor: pointer;
+        }
+        .nav-item.active { color: var(--primary-blue); } /* Active state is Blue */
+        .nav-icon { font-size: 24px; display: block; margin-bottom: 4px; }
+
+        /* Pages */
+        .page { display: none; height: calc(100vh - 60px); overflow-y: auto; padding-bottom: 60px; }
+        .page.active { display: block; }
+
+        /* History & Referral Items */
+        .list-item {
+            background-color: var(--card-bg);
+            margin: 15px;
+            padding: 15px;
+            border-radius: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .item-info h4 { margin: 0 0 5px 0; font-size: 16px; }
+        .item-info p { margin: 0; color: var(--secondary-text); font-size: 12px; }
+        .item-status { font-weight: bold; }
+        .status-win { color: #30d158; }
+        .status-loss { color: #ff453a; }
+
+        .referral-box {
+            background-color: var(--card-bg);
+            margin: 15px;
+            padding: 20px;
+            border-radius: 12px;
+            text-align: center;
+        }
+        .ref-link {
+            background-color: var(--border);
+            padding: 10px;
+            border-radius: 8px;
+            margin: 10px 0;
+            word-break: break-all;
+            font-size: 12px;
+        }
+        
+        /* Referral Button Blue */
+        .btn-referral {
+            background-color: var(--primary-blue);
+            width: 100%;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- HOME PAGE -->
+    <div id="home-page" class="page active">
+        <div class="header">
+            <div style="font-weight: bold;">SwingLord Replica</div>
+            <div style="font-size: 12px; color: var(--primary-blue);">● Connected</div>
+        </div>
+
+        <div class="balance-card">
+            <div class="balance-label">Total Balance</div>
+            <div class="balance-amount">$10,000.00</div>
+            <div class="balance-change positive">+$0.00 (0.00%)</div>
+        </div>
+
+        <div class="chart-container" id="chart"></div>
+
+        <div class="trade-controls">
+            <button class="btn btn-buy" onclick="executeTrade('BUY')">BUY EUR/USD</button>
+            <button class="btn btn-sell" onclick="executeTrade('SELL')">SELL EUR/USD</button>
+        </div>
+
+        <div style="padding: 0 15px; color: var(--secondary-text); font-size: 12px; text-align: center;">
+            ⚠️ This is a simulation. No real money is involved.
+        </div>
+    </div>
+
+    <!-- HISTORY PAGE -->
+    <div id="history-page" class="page">
+        <div class="header">
+            <div style="font-weight: bold;">Trade History</div>
+        </div>
+        <div id="history-list">
+            <!-- Items will be added here dynamically -->
+            <div style="padding: 20px; text-align: center; color: var(--secondary-text);">No trades yet</div>
+        </div>
+    </div>
+
+    <!-- REFERRAL PAGE -->
+    <div id="referral-page" class="page">
+        <div class="header">
+            <div style="font-weight: bold;">Invite Friends</div>
+        </div>
+        <div class="referral-box">
+            <h3>Earn 20% Commission</h3>
+            <p style="color: var(--secondary-text); font-size: 14px;">Invite friends and earn 20% of their trading fees forever.</p>
+            <div class="ref-link">https://t.me/SwingLordReplica?start=ref_USER123</div>
+            <button class="btn btn-referral" onclick="copyRefLink()">Copy Link</button>
+        </div>
+        <div style="padding: 15px;">
+            <div class="list-item">
+                <div class="item-info">
+                    <h4>Referral Program</h4>
+                    <p>Active referrals: 0</p>
+                </div>
+                <div class="item-status">0.00 USDT</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- NAVIGATION BAR -->
+    <div class="nav-bar">
+        <div class="nav-item active" onclick="switchPage('home')">
+            <span class="nav-icon">📈</span>
+            Trade
+        </div>
+        <div class="nav-item" onclick="switchPage('history')">
+            <span class="nav-icon">📜</span>
+            History
+        </div>
+        <div class="nav-item" onclick="switchPage('referral')">
+            <span class="nav-icon">👥</span>
+            Referral
+        </div>
+    </div>
+
+    <script>
+        // Initialize Telegram
+        const tg = window.Telegram.WebApp;
+        tg.ready();
+        tg.expand();
+
+        // Chart Setup
+        const chartContainer = document.getElementById('chart');
+        const chart = LightweightCharts.createChart(chartContainer, {
+            width: chartContainer.clientWidth,
+            height: 300,
+            layout: {
+                background: { type: 'solid', color: '#1c1c1e' },
+                textColor: '#d1d4dc',
+            },
+            grid: {
+                vertLines: { color: '#242832' },
+                horzLines: { color: '#242832' },
+            },
+            crosshair: {
+                mode: LightweightCharts.CrosshairMode.Normal,
+            },
+            timeScale: {
+                borderColor: '#242832',
+                timeVisible: true,
+                secondsVisible: false,
+            },
+        });
+
+        const candleSeries = chart.addCandlestickSeries({
+            upColor: '#30d158',
+            downColor: '#ff453a',
+            borderVisible: false,
+            wickUpColor: '#30d158',
+            wickDownColor: '#ff453a',
+        });
+
+        // Simulate Live Data
+        let currentPrice = 1.1000;
+        const generateData = () => {
+            const data = [];
+            for (let i = 0; i < 1000; i++) {
+                const open = currentPrice;
+                const close = open + (Math.random() - 0.5) * 0.0005;
+                const high = Math.max(open, close) + Math.random * 0.0002;
+                const low = Math.min(open, close) - Math.random * 0.0002;
+                currentPrice = close;
+                data.push({
+                    time: new Date().getTime() / 1000 - (1000 - i) * 60,
+                    open,
+                    high,
+                    low,
+                    close
+                });
+            }
+            return data;
+        };
+
+        candleSeries.setData(generateData());
+
+        // Simulate Real-time updates
+        setInterval(() => {
+            const lastClose = currentPrice;
+            const change = (Math.random() - 0.5) * 0.0005;
+            const newPrice = lastClose + change;
+            const high = Math.max(lastClose, newPrice) + Math.random * 0.0001;
+            const low = Math.min(lastClose, newPrice) - Math.random * 0.0001;
+            
+            currentPrice = newPrice;
+            
+            candleSeries.update({
+                time: new Date().getTime() / 1000,
+                open: lastClose,
+                high: Math.max(lastClose, newPrice, high),
+                low: Math.min(lastClose, newPrice, low),
+                close: newPrice
+            });
+        }, 1000);
+
+        // Trade Simulation
+        window.executeTrade = (type) => {
+            tg.HapticFeedback.impactOccurred('medium');
+            tg.showConfirm(`Confirm ${type} on EUR/USD?\n\nThis is a simulation.`, (confirmed) => {
+                if (confirmed) {
+                    const success = Math.random() > 0.5; // 50% chance win/loss for demo
+                    const amount = success ? 500 : -200;
+                    const status = success ? 'WIN' : 'LOSS';
+                    const statusClass = success ? 'status-win' : 'status-loss';
+                    const amountClass = success ? 'positive' : 'negative';
+                    const amountText = success ? `+$${amount}` : `-$${Math.abs(amount)}`;
+
+                    // Add to history
+                    const historyList = document.getElementById('history-list');
+                    if (historyList.innerHTML.includes('No trades')) {
+                        historyList.innerHTML = '';
+                    }
+
+                    const item = document.createElement('div');
+                    item.className = 'list-item';
+                    item.innerHTML = `
+                        <div class="item-info">
+                            <h4>${type} EUR/USD</h4>
+                            <p>${new Date().toLocaleTimeString()} - ${status}</p>
+                        </div>
+                        <div class="item-status ${statusClass}">${amountText}</div>
+                    `;
+                    historyList.prepend(item);
+
+                    tg.showAlert(`Trade Executed: ${type}\nResult: ${status}\n${amountText}`);
+                }
+            });
+        };
+
+        // Navigation
+        window.switchPage = (page) => {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            
+            document.getElementById(`${page}-page`).classList.add('active');
+            event.currentTarget.classList.add('active');
+            
+            if (page === 'home') {
+                setTimeout(() => chart.resize(chartContainer.clientWidth, 300), 100);
+            }
+        };
+
+        window.copyRefLink = () => {
+            navigator.clipboard.writeText('https://t.me/SwingLordReplica?start=ref_USER123');
+            tg.showAlert('Link copied to clipboard!');
+        };
+
+        // Handle resize
+        window.addEventListener('resize', () => {
+            chart.resize(chartContainer.clientWidth, 300);
+        });
+    </script>
+</body>
+</html>
